@@ -1,9 +1,5 @@
 Welcome to the StoneDB wiki!
 
-# Community Meetings
-
-See our scheduled community meetings in the table of content on the right ->
-
 # Resources
 - Website: https://stonedb.io/
 - Docs: https://stonedb.io/docs/about-stonedb/intro
