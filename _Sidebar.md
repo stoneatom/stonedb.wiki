@@ -1,1 +1,1 @@
-stone atom
+Hello, StoneDB
