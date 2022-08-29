@@ -56,3 +56,20 @@ This is a read-only table. It saves tianmu nodes information. The table schema h
 | NUM_OBJSTORE_PUTS     | int | The number of PUT requests from the node to the object store.| 
 | NUM_OBJSTORE_DELETES     | int | The number of DELETE requests from the node to the object store.| 
 
+# The tianmu_tables Table
+This is a read-only table. It provides the system change number (SCN) for tables loaded in `Tianmu`. The SCN is an internal number that represents a point in time according to the system logical clock that the table snapshot was transactionally consistent with the source table.
+
+
+| Field      |    Type | annotation |
+| :-------- | --------:|-----:|
+| ID      |    bigint(21) unsigned | A unique identifier for this table|
+| SNAPSHOT_SCN      |    bigint(21) unsigned | The system change number (SCN) of the table snapshot |
+| PERSISTED_SCN     |    bigint(21) unsigned | The SCN up to which changes are persisted.|
+| NROWS      |    bigint(21) unsigned | Num of rows loaded for the table|
+| LOAD_STATUS|    enum | The load status of the table(NOLOAD_STATE, LOADING_STATE, AVAIL_STATE, UNLOADING_STATE, INRECOVERY_STATE, UNAVAIL_STATE)|
+| LOAD_PROGRESS      |   varchar(10) | The load progress of the table expressed as a percentage value.|
+| SIZE_BYTES | bigint(21) | The amount of bytes loaded for the table |
+｜ QUERY_COUNT｜ bigint(21) | Num of queries referenced to this table |
+｜ LAST_QUERIED ｜ timestamp | The timestamp of the last query that referenced the table.|
+| LOAD_START_TIMESTAMP | timestamp | The starting load time to this table. |
+| LOAD_END_TIMESTAMP | timestamp | The completion load time to this table. |
