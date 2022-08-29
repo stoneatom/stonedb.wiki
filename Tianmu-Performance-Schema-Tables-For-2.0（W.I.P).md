@@ -73,3 +73,59 @@ This is a read-only table. It provides the system change number (SCN) for tables
 ｜ LAST_QUERIED ｜ timestamp | The timestamp of the last query that referenced the table.|
 | LOAD_START_TIMESTAMP | timestamp | The starting load time to this table. |
 | LOAD_END_TIMESTAMP | timestamp | The completion load time to this table. |
+
+# sys_tianmu
+mysql> use sys_tianmu
+Database changed
+mysql> show tables;
++--------------------------+
+| Tables_in_sys_tianmu     |
++--------------------------+
+| column_ttl               |
+| columns                  |
+| decomposition_dictionary |
+| logs                     |
++--------------------------+
+
+mysql> desc column_ttl
+    -> ;
++-----------------+--------------+------+-----+---------+-------+
+| Field           | Type         | Null | Key | Default | Extra |
++-----------------+--------------+------+-----+---------+-------+
+| database_name   | varchar(255) | NO   |     | NULL    |       |
+| table_name      | varchar(255) | NO   |     | NULL    |       |
+| column_name     | varchar(255) | NO   |     | NULL    |       |
+| database_suffix | varchar(255) | NO   |     | NULL    |       |
+| table_suffix    | varchar(255) | NO   |     | NULL    |       |
+| ttl             | int(11)      | NO   |     | NULL    |       |
++-----------------+--------------+------+-----+---------+-------+
+6 rows in set (0.03 sec)
+
+mysql> desc columns;
++---------------+--------------+------+-----+---------+-------+
+| Field         | Type         | Null | Key | Default | Extra |
++---------------+--------------+------+-----+---------+-------+
+| database_name | varchar(255) | NO   |     | NULL    |       |
+| table_name    | varchar(255) | NO   |     | NULL    |       |
+| column_name   | varchar(255) | NO   |     | NULL    |       |
+| decomposition | varchar(20)  | NO   |     | NULL    |       |
++---------------+--------------+------+-----+---------+-------+
+4 rows in set (0.01 sec)
+
+mysql> desc decomposition_dictionary;
++---------+--------------+------+-----+---------+-------+
+| Field   | Type         | Null | Key | Default | Extra |
++---------+--------------+------+-----+---------+-------+
+| ID      | varchar(20)  | NO   |     | NULL    |       |
+| RULE    | varchar(100) | NO   |     | NULL    |       |
+| COMMENT | varchar(255) | NO   |     | NULL    |       |
++---------+--------------+------+-----+---------+-------+
+3 rows in set (0.00 sec)
+
+mysql> desc logs;
++-------+--------------+------+-----+-------------------+-------+
+| Field | Type         | Null | Key | Default           | Extra |
++-------+--------------+------+-----+-------------------+-------+
+| ts    | timestamp    | NO   |     | CURRENT_TIMESTAMP |       |
+| msg   | varchar(255) | NO   |     | NULL              |       |
++-------+--------------+------+-----+-------------------+-------+
