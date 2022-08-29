@@ -8,6 +8,16 @@ The table schema includes three fields:
 | COLUMN_NAME     |  varchar(64) |Column name|
 | TABLE_ID  | varchar(64) | The ID of the table to which the column belongs|
 
+# The tianmu_table_id Table
+Just like `tianmu_column_id`, `tianmu_table_id` is a read-only table that stores `ID`,`NAME`,`SCHEMA_NAME`,`TABLE_NAME` loaded in `tianmu`.
+
+| Field      |    Type | annotation |
+| :-------- | --------:|-----:|
+| ID      |    bigint(21) unsigned | A unique identifier for this table|
+| FULL_NAME     |  varchar(64) | The full name with schema, e.g.: testdb.t1|
+| SCHEMA_NAME  | varchar(64) | The schema that the table belongs to |
+| TABLE_NAME  | varchar(64) | The table name |
+
 # The tianmu_exec_stats Table
 The tianmu_exec_stats table stores statistics during the query executed in `tianmu backend nodes`. One row for each `backend node` with a maximum of 1000 queries.
 
@@ -28,7 +38,5 @@ successfully and failed queries. The text message stores in `json` format.
 | QEXEC_TEXT  | json | Stores execution logs during query |
 | QKRN_TEXT  | json | Stores logical query execution plan |
 | QEXEC_TEXT  | json | Stroes physical query execution plan. |
-
-
 
 
