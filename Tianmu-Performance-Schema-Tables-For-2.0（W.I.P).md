@@ -74,7 +74,9 @@ This is a read-only table. It provides the system change number (SCN) for tables
 | LOAD_START_TIMESTAMP | timestamp | The starting load time to this table. |
 | LOAD_END_TIMESTAMP | timestamp | The completion load time to this table. |
 
-# sys_tianmu
+# sys_tianmu from StoneDB v1.0
+The next four sys tables from get from `StoneDB` v1.0.
+```
 mysql> use sys_tianmu
 Database changed
 mysql> show tables;
@@ -87,8 +89,7 @@ mysql> show tables;
 | logs                     |
 +--------------------------+
 
-mysql> desc column_ttl
-    -> ;
+mysql> desc column_ttl;
 +-----------------+--------------+------+-----+---------+-------+
 | Field           | Type         | Null | Key | Default | Extra |
 +-----------------+--------------+------+-----+---------+-------+
@@ -129,3 +130,4 @@ mysql> desc logs;
 | ts    | timestamp    | NO   |     | CURRENT_TIMESTAMP |       |
 | msg   | varchar(255) | NO   |     | NULL              |       |
 +-------+--------------+------+-----+-------------------+-------+
+```
