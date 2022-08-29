@@ -17,5 +17,18 @@ The tianmu_exec_stats table stores statistics during the query executed in `tian
 | NODE_ID     |  varchar(32) | The tianmu node ID executed the query above |
 | EXEC_TEXT  | json | Stores execution statistics during query |
 
+# The tianmu_query_stats table
+Just like `tianmu_exec_stats` table, the exact query message is recorded in `tianmu_query_stats` with the last 1000 executed queries, both for   
+successfully and failed queries. The text message stores in `json` format.
+
+| Field      |    Type | annotation |
+| :-------- | --------:|-----:|
+| QUERY_ID      |    bigint(21) unsigned | The query ID executed in tianmu |
+| QUERY_TEXT     | json | stores the exact query |
+| QEXEC_TEXT  | json | Stores execution logs during query |
+| QKRN_TEXT  | json | Stores logical query execution plan |
+| QEXEC_TEXT  | json | Stroes physical query execution plan. |
+
+
 
 
