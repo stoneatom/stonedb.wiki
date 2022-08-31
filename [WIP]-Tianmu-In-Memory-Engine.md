@@ -1,15 +1,3 @@
-- <a href="#1" target="_self">1 Why do we use seconardy engine?</a>
-- <a href="#2" target="_self">2 Why do we employ an in-memory column-based engine?</a>
-- <a href="#3" target="_self">3 Overview of In-memory column-based engine, Tianmu</a>
-  - <a href="#3.1" target="_self">3.1 MySQL Buffer Pool</a>
-  - <a href="#3.2" target="_self">3.2 MySQL Change Buffer</a>
-  - <a href="#3.3" target="_self">3.3 MySQL Log Buffer</a>
-  - <a href="#3.4" target="_self">3.4 Tianmu In-memory engine</a>
-    - <a href="#3.4.1" target="_self">3.4.1 Location and Size</a>
-    - <a href="#3.4.2" target="_self">3.4.2 Memory pools in Tianmu in-memory</a>
-- <a href="#4" target="_self">4 Tianmu In-memory engine</a>
-  - <a href="#4.1" target="_self">4.1 Data Orginization</a>
-
 This is a part of #436.
 
 The In-memory engine is employed since StoneDB version 2.0. In version 1.0,  StoneDB only support Tianmu on-disk column-based engine, which acts as another primary engine, parallel to InnoDB.  In StoneDB version 2.0, we will use a new feature which was introduced in MySQL 8.0.2, secondary engine.  
