@@ -2,7 +2,7 @@ This is a part of #436.
 
 The In-memory engine is employed since StoneDB version 2.0. In version 1.0,  StoneDB only support Tianmu on-disk column-based engine, which acts as another primary engine, parallel to InnoDB.  In StoneDB version 2.0, we will use a new feature which was introduced in MySQL 8.0.2, secondary engine.  
 
-# <h1 id="1">1 Why do we use seconardy engine?</h1>
+# 1 Why do we use seconardy engine?
 
 Before we start to state Tianmu in-memory engine, we want to give more words on this topic.  There are some solutions available now, such as version 1.0 does that using two primary engines. 
 -  Firstly, Secondary engine is a framwork of MySQL, which is used to provide multi-engine ability. With universal interfaces and framewrok,  MySQL can route the workloads to corresponding engine according to type of each workloads to leavage their advantages for an excellent service. Secondary engine also be a chance for MySQL to enhance its multi-model ability, such as making ClickHouse as a secondary engine to provide analytical services. 
@@ -14,7 +14,7 @@ Before we start to state Tianmu in-memory engine, we want to give more words on 
 >HeatWave. It increases MySQL performance by orders of magnitude for analytics and mixed workloads, without any changes to current applications. With HeatWave enabled, MySQL HeatWave is 6.5X faster than Amazon Redshift at half the cost, 7X faster than Snowflake at one-fifth the cost, and 1,400X faster than Amazon Aurora at half the cost. Customers run analytics on data that’s stored in MySQL databases without a separate analytics database and ETL duplication.
 https://www.oracle.com/mysql/heatwave/
 
-# <h1 id="2">2 Why do we employ an in-memory column-based engine?</h1>
+# 2 Why do we employ an in-memory column-based engine?
 
 Before the answer was given, Let's talk about some challenges for analytical processing system. 
 
@@ -34,13 +34,13 @@ Based on what we discussed above, in version 2.0,  we try to introduce a new dat
 
 The In-Memory feature set includes the IM column store, advanced query optimizations, and availability solutions. These features accelerate analytic queries peformance by orders of magnitude without sacrificing OLTP performance or availability.
 
-# <h1 id="3">3 Overview of In-memory column-based engine, Tianmu</h1>
+# 3 Overview of In-memory column-based engine, Tianmu
 
 In #436 , some brief descriptions of In-memory column-based engine are given.  The data is compressed and encoded before being loading into in-memory column-based engine. Not all types of data are suitable for encoding and compressing. In #423, we define which type of data can be encoded and compressed.  
 
 In in-memory column-based engine, it holds copies of tables, partitions,  or columns in compressed columnar format,  which is optimized for scan operations. 
 
-# <h2 id="3.1">3.1 MySQL Buffer Pool</h2>
+## 3.1 MySQL Buffer Pool
 
 In mysql, InnoDB buffer pool is multi-gigabyte range, and the memory distributes in different NUMA node. And, the cross-NUMA accessing is the performance bottle-neck in multi-cores system.  So the memory allocation algorithm(or policy) in NUMA nodes should be chosen carefully. In `innobase/buf/buf0buf.cc`,  it uses `buf_block_alloc` function to allocate a buffer block,and make  sure that spreads the grace on all buffer pool instances.
 ```
@@ -195,7 +195,7 @@ dberr_t buf_pool_init(ulint total_size, ulint n_instances) {
 
 The other operation functions on buffer pool can be found in this file, `storage/innobase/buf/buf0buf.cc`.
 
-# <h2 id="3.2">3.2 MySQL Change Buffer</h2>
+## 3.2 MySQL Change Buffer
 
 The change buffer is a special buffer to cache all changes made by manipulating `secondary index pages`, but these pages are not in the buffer pool.  When DML operations occurs, the changes are writing into change buffer, then merged later when the pages are loaded into buffer pool by other read operations.  
 
@@ -208,7 +208,7 @@ The change buffer is used to improve the performance of DML operation by reorgan
 The Layout of an ibuf record as following: 
 ![image](https://user-images.githubusercontent.com/5336722/187192846-6547c9af-cc59-4a47-a075-c0a75e2bd41c.png)
 
-# <h2 id="3.3">3.3 MySQL Log Buffer</h2>
+## 3.3 MySQL Log Buffer
 
 The log buffer is a type of memory objects in MySQL, which is used to store the data to be written to the log files on disk. And, the default size of log buffer is 16 MB. the data in gog buffer are periodically write to disk. A large log buffer can run long-transactions without the need to write redo log data to disk often before the long-transactions commit. Therefore, If you are running a transaction that upates, inserts, or deletes a bunch of rows. We can gets benifit from increasing the size of the log buffer, which can reduce the disk IO costs.  
 
@@ -219,9 +219,9 @@ lsn_t log_buffer_write(log_t &log, const Log_handle &handle, const byte *str,
 ``` 
 describs how to write to the reado log buffer.
 
-# <h2 id="3.4">3.4 Tianmu In-memory engine</h2>
+## 3.4 Tianmu In-memory engine
 
-# <h3 id="3.4.1">3.4.1 Location and Size</h3>
+### 3.4.1 Location and Size
 
 In StoneDB version 2.0, Tianmu In-memory engine is employed. FIrst of all, There is problem we should answer at first. Where does Tianmu In-memory engine reside? And, what size of Tianmu in-memory engine does have? 
 As we discussed above, we think that the buffer pool would be a good place to hold the Tianmu in-memory engine.  When server boosted up, we can take a part of memory away from buffer pool as Tianmu in-memory engine's memory pool.  We think that it would be a good and convenient way to allocate memory from system for Tianm in-memory engine. After we answer the first question we met, the second one we encounter is that what size of Tianm in-memory engine should take.  As far as we know,  more large buffer pool size we have, more performance can achieve. But, the memory capacity has its limitation.  
@@ -242,7 +242,7 @@ TIANMU_IN_MEM_SIZE_PCT = 0.6
 
 You can use `show` command to show the value of these variables. 
  
-# <h3 id="3.4.2">3.4.2 Memory pools in Tianmu in-memory</h3>
+### 3.4.2 Memory pools in Tianmu in-memory
 
 The in-memory space is divided into subpools for columnar data and meta-data. There are two subpools in in-memory space.
 - Columnar Data Pool
@@ -254,9 +254,9 @@ This subpool stores metadata of column-based unit.
 
 The size of each subpools is set by StoneDB itself, not user. 
 
-# <h1 id="4">4 Tianmu In-memory engine</h1>
+# 4 Tianmu In-memory engine
 
-# <h2 id="4.1">4.1 Data Orginization</h2>
+## 4.1 Data Orginization
 
 In stoneDB version 2.0,  all data is stored in memory. The discusssion about this memory are in above.  Now, Let's to dive into the details.  
 
