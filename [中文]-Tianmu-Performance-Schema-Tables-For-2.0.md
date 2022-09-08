@@ -11,7 +11,7 @@
 > HeatWave, 对当前应用不做任何改变，就能将分析和混合负载的性能提高几个数量级。启用 HeatWave 后，MySQL HeatWave 比 Amazon Redshift 快 6.5 倍，成本只有一半，比 Snowflake 快 7 倍，成本只有五分之一，比 Amazon Aurora 快 1,400 倍，成本只有一半。客户对存储在 MySQL 数据库中的数据进行分析，无需单独的分析数据库和 ETL 复制。
 > https://www.oracle.com/mysql/heatwave/
 
-# 为什么我们要使用基于内存的列存引擎？
+# 为什么我们要使用基于内存的列式引擎？
 
 在给出这个答案之前，我们先讨论当前分析处理系统存在的一些挑战。
 传统上，要获得一个好的分析查询性能意味着要满足几个要求。在一个典型的数仓或者各种类型的数据库，要求如下：
@@ -37,5 +37,184 @@
 ## MySQL Buffer Pool
 
 在 mysql 中，InnoDB 缓冲池是数 GB 的范围，内存分布在不同的 NUMA 节点中。而且，cross-NUMA访问是多核系统的性能瓶颈。因此，NUMA 节点中的内存分配算法（或策略）应谨慎选择。在 innobase/buf/buf0buf.cc 中，它使用 buf_block_alloc 函数来分配一个缓冲块，并传播到所有 buffer pool 实例。
+```
+buf_block_t *buf_block_alloc(
+    buf_pool_t *buf_pool) /*!< in/out: buffer pool instance,
+                          or NULL for round-robin selection
+                          of the buffer pool */
+{
+  buf_block_t *block;
+  ulint index;
+  static ulint buf_pool_index;
 
+  if (buf_pool == nullptr) {
+    /* We are allocating memory from any buffer pool, ensure
+    we spread the grace on all buffer pool instances. */
+    index = buf_pool_index++ % srv_buf_pool_instances;
+    buf_pool = buf_pool_from_array(index);
+  }
+
+  block = buf_LRU_get_free_block(buf_pool);
+
+  buf_block_set_state(block, BUF_BLOCK_MEMORY);
+
+  return (block);
+}
+```
+## 内存分配：NUMA & MySQL
+NUMA的内存分配策略有localalloc、preferred、membind、interleave。
+
+localalloc: 规定进程从当前node上请求分配内存；
+
+preferred:  比较宽松地指定了一个推荐的node来获取内存，如果被推荐的node上没有足够内存，进程可以尝试别的node
+
+membind:    可以指定若干个node，进程只能从这些指定的node上请求分配内存
+
+interleave: 规定进程从指定的若干个node上以RR（Round Robin 轮询调度）算法交织地请求分配内存。
+
+[Linux kerner: What is NUMA?](https://www.kernel.org/doc/html/v4.18/vm/numa.html)
+
+Next picture is from [wikipedia](https://en.wikipedia.org/wiki/Non-uniform_memory_access#/media/File:NUMA.svg)
+![image](https://user-images.githubusercontent.com/18331104/189063838-a4f01b9e-e028-4848-a57c-1839044dd98d.png)
+
+MySQL 在 NUMA 架构上会出现的问题，ref from `Jeremy Cole`：
+
+https://blog.jcole.us/2010/09/28/mysql-swap-insanity-and-the-numa-architecture/
+
+https://blog.jcole.us/2012/04/16/a-brief-update-on-numa-and-mysql/
+
+这两篇文章的结论都推荐使用 NUMA 内存分配 policy 是`numactl --interleave=all`
+
+MySQL 数据库外部请求随机性强，各个线程访问内存在地址上平均分布，Interleave 的内存分配模式相较默认模式可以带来一定程度的性能提升
+
+Refer to [NUMA memory allocation policies in RedHat](https://access.redhat.com/documentation/en-us/red_hat_enterprise_linux/6/html/virtualization_tuning_and_optimization_guide/sect-virtualization_tuning_optimization_guide-numa-allocation_policy).
+
+在 MySQL 中，我们建议在 NUMA 架构中使用 `interleave` 内存分配策略。结构`set_numa_interleave_t`
+用于将内存分配策略设置为`MPOL_INTERLEAVE`。
+
+```
+struct set_numa_interleave_t {
+  set_numa_interleave_t() {
+    if (srv_numa_interleave) {
+      ib::info(ER_IB_MSG_47) << "Setting NUMA memory policy to"
+                                " MPOL_INTERLEAVE";
+      struct bitmask *numa_nodes = numa_get_mems_allowed();
+      if (set_mempolicy(MPOL_INTERLEAVE, numa_nodes->maskp, numa_nodes->size) !=
+          0) {
+        ib::warn(ER_IB_MSG_48) << "Failed to set NUMA memory"
+                                  " policy to MPOL_INTERLEAVE: "
+                               << strerror(errno);
+      }
+      numa_bitmask_free(numa_nodes);
+    }
+  }
+
+  ~set_numa_interleave_t() {
+    if (srv_numa_interleave) {
+      ib::info(ER_IB_MSG_49) << "Setting NUMA memory policy to"
+                                " MPOL_DEFAULT";
+      if (set_mempolicy(MPOL_DEFAULT, nullptr, 0) != 0) {
+        ib::warn(ER_IB_MSG_50) << "Failed to set NUMA memory"
+                                  " policy to MPOL_DEFAULT: "
+                               << strerror(errno);
+      }
+    }
+  }
+};
+```
+
+一般情况下，在 MySQL 中，会创建多个缓冲池实例，由[`innodb_buffer_pool_instances`](https://dev.mysql.com/doc/refman/5.6/en/innodb-parameters.html#sysvar_innodb_buffer_pool_instances)控制。缓冲池实例的数量应根据缓冲池的大小进行调整。
+
+>对于具有数 GB buffer pool 的系统，将 buffer pool 划分为单独的一个个实例，通过减少不同线程读取和写入缓存页面时的争用来提高并发性。
+
+并且，MySQL 缓冲池由“缓冲块”和“控制块”、“索引页”、“数据页”、“撤消页”、“插入缓冲区”、“AHI（自适应哈希索引）”、“锁”组成信息`，`数据字典`等都在缓冲池中。
+并且，MySQL 缓冲池由 `buffer blocks`， `control blocks`， `index page`, `data page`, `undo page`, `insert buffer`, `AHI(adaptive hash index)`, `lock information`,  `data dictionary`等组成。
+
+缓冲池大小由 `innodb_buffer_pool_size` 设置。每个缓冲池实例的大小需要满足：
+```
+ size_of_an_instance = innodb_buffer_pool_size / innodb_buffer_pool_instances
+```
+
+在 `storage/innobase/buf/buf0buf.cc` 中，`buf_pool_init` 函数在 MySQL 启动时创建缓冲池。
+```
+/** Creates the buffer pool.
+@param[in]  total_size    Size of the total pool in bytes.
+@param[in]  n_instances   Number of buffer pool instances to create.
+@return DB_SUCCESS if success, DB_ERROR if not enough memory or error */
+dberr_t buf_pool_init(ulint total_size, ulint n_instances) {
+  ulint i;
+  const ulint size = total_size / n_instances;
+  ...
+  NUMA_MEMPOLICY_INTERLEAVE_IN_SCOPE;
+
+  /* Usually buf_pool_should_madvise is protected by buf_pool_t::chunk_mutex-es,
+  but at this point in time there is no buf_pool_t instances yet, and no risk of
+  race condition with sys_var modifications or buffer pool resizing because we
+  have just started initializing the buffer pool.*/
+  buf_pool_should_madvise = innobase_should_madvise_buf_pool();
+
+  buf_pool_resizing = false;
+
+  buf_pool_ptr =
+      (buf_pool_t *)ut_zalloc_nokey(n_instances * sizeof *buf_pool_ptr);
+
+  buf_chunk_map_reg = UT_NEW_NOKEY(buf_pool_chunk_map_t());
+
+  std::vector<dberr_t> errs;
+
+  errs.assign(n_instances, DB_SUCCESS);
+
+#ifdef UNIV_LINUX
+  ulint n_cores = sysconf(_SC_NPROCESSORS_ONLN);
+
+  /* Magic nuber 8 is from empirical testing on a
+  4 socket x 10 Cores x 2 HT host. 128G / 16 instances
+  takes about 4 secs, compared to 10 secs without this
+  optimisation.. */
+
+  if (n_cores > 8) {
+    n_cores = 8;
+  }
+#else
+  ulint n_cores = 4;
+#endif /* UNIV_LINUX */
+
+  dberr_t err = DB_SUCCESS;
+
+  for (i = 0; i < n_instances; /* no op */) { //initialize every instance, using multi-thread.
+    ulint n = i + n_cores;
+
+    if (n > n_instances) {
+      n = n_instances;
+    }
+
+    std::vector<std::thread> threads;
+
+    std::mutex m;
+
+    for (ulint id = i; id < n; ++id) { // create threads to do initialization concurrently.
+      threads.emplace_back(std::thread(buf_pool_create, &buf_pool_ptr[id], size,
+                                       id, &m, std::ref(errs[id])));
+    }
+
+    ...
+
+    /* Do the next block of instances */
+    i = n;
+  }
+
+  buf_pool_set_sizes();
+  buf_LRU_old_ratio_update(100 * 3 / 8, FALSE);
+
+  btr_search_sys_create(buf_pool_get_curr_size() / sizeof(void *) / 64);
+
+  buf_stat_per_index =
+      UT_NEW(buf_stat_per_index_t(), mem_key_buf_stat_per_index_t);
+
+  return (DB_SUCCESS);
+}
+```
+![image](https://user-images.githubusercontent.com/5336722/187399899-5adca8fa-68d8-4e78-baeb-bb0e1eecb967.png)
+
+缓冲池的其他操作函数可以在 `storage/innobase/buf/buf0buf.cc` 这个文件中找到。
 
