@@ -40,7 +40,7 @@
 
 在基于内存列的引擎中，它以压缩列格式保存表、分区或列的副本，该格式针对扫描操作进行了优化。
 
-## 内存分配：NUMA & MySQL
+## NUMA & MySQL
 
 [Linux kerner: What is NUMA?](https://www.kernel.org/doc/html/v4.18/vm/numa.html)
 
