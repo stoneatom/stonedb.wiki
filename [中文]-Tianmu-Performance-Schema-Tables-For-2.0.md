@@ -20,9 +20,15 @@
 ![lQLPJxagcNi-_obNA3bNBy2w93CZnjQkZLsDB-66EECHAA_1837_886](https://user-images.githubusercontent.com/5336722/186860014-3203451a-063b-4460-a438-7a88ecc3e848.png)
 为了提升性能，StoneDB 在 1.0 的版本中使用了基于列的数据格式。列式数据格式以列的形式组织数据，而不是行。例如，在一个大的`sales`表，`sales ID` 位于一列中，`sales regions`位于另一列中。
 
+![image](https://user-images.githubusercontent.com/18331104/189111414-8a3c7034-7416-43a7-94ef-40f8ae88db1f.png)
+
 分析工作负载通常在扫描时访问少数列，但扫描操作会影响整个数据集。基于这个原因，对分析工作负载来说列格式是最有效的。因为，正如基于列的格式所描述的那样，列是单独存储的，分析查询只能访问需要的列，并避免读取无关紧要的数据。例如，一份按地区划分的销售总额报告可以快速处理许多行，却只需要访问很少的列。
 
+> 行存和列存没有孰优孰劣之分，在不同的应用场景中会有不同的表现，具体为"增改查"的区别。
+
 数据库系统通常会强制用户在基于列格式和基于行格式之间进行选择。例如，如果数据格式是基于列的，那么数据库在内存和磁盘上都以基于列的格式存储数据。获得一种格式的优势意味着失去另一种格式的优势。
+* 行存的优势在于写入和修改的效率很高，同时对于每行数据的完整性上具有天生的优势，适用于面向事务型处理的应用场景。
+* 列存的优势在于读取的效率很高，并且可以使用高效的压缩算法来节省储存空间，适用于查询密集型的应用场景
 
 因此，应用程序要么实现快速分析，要么实现快速交易，但不能同时实现两者。混合工作负载数据库的性能问题并不能通过仅以一种单一格式存储数据来解决。
 
@@ -35,17 +41,18 @@
 在基于内存列的引擎中，它以压缩列格式保存表、分区或列的副本，该格式针对扫描操作进行了优化。
 
 ## 内存分配：NUMA & MySQL
-NUMA的内存分配策略有localalloc、preferred、membind、interleave。
-
-localalloc: 规定进程从当前node上请求分配内存；
-
-preferred:  比较宽松地指定了一个推荐的node来获取内存，如果被推荐的node上没有足够内存，进程可以尝试别的node
-
-membind:    可以指定若干个node，进程只能从这些指定的node上请求分配内存
-
-interleave: 规定进程从指定的若干个node上以RR（Round Robin 轮询调度）算法交织地请求分配内存。
 
 [Linux kerner: What is NUMA?](https://www.kernel.org/doc/html/v4.18/vm/numa.html)
+
+NUMA 的内存分配策略有 localalloc、preferred、membind、interleave。
+
+> localalloc: 进程从当前 node 上请求 alloc memory；
+
+> preferred:  指定一个推荐 node 来获取内存，如果被推荐的 node 上没有足够内存，可以尝试别的 node
+
+> membind:    可以指定若干个 node，进程只能从这些指定的 node 上请求分配内存
+
+> interleave: 进程从指定的若干个 node 上以 Round Robin (轮询调度）算法请求分配内存。
 
 Next picture is from [wikipedia](https://en.wikipedia.org/wiki/Non-uniform_memory_access#/media/File:NUMA.svg)
 ![image](https://user-images.githubusercontent.com/18331104/189063838-a4f01b9e-e028-4848-a57c-1839044dd98d.png)
