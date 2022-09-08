@@ -127,7 +127,6 @@ struct set_numa_interleave_t {
 
 >对于具有数 GB buffer pool 的系统，将 buffer pool 划分为单独的一个个实例，通过减少不同线程读取和写入缓存页面时的争用来提高并发性。
 
-并且，MySQL 缓冲池由“缓冲块”和“控制块”、“索引页”、“数据页”、“撤消页”、“插入缓冲区”、“AHI（自适应哈希索引）”、“锁”组成信息`，`数据字典`等都在缓冲池中。
 并且，MySQL 缓冲池由 `buffer blocks`， `control blocks`， `index page`, `data page`, `undo page`, `insert buffer`, `AHI(adaptive hash index)`, `lock information`,  `data dictionary`等组成。
 
 缓冲池大小由 `innodb_buffer_pool_size` 设置。每个缓冲池实例的大小需要满足：
