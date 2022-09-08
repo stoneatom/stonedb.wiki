@@ -34,6 +34,32 @@
 
 在基于内存列的引擎中，它以压缩列格式保存表、分区或列的副本，该格式针对扫描操作进行了优化。
 
+## 内存分配：NUMA & MySQL
+NUMA的内存分配策略有localalloc、preferred、membind、interleave。
+
+localalloc: 规定进程从当前node上请求分配内存；
+
+preferred:  比较宽松地指定了一个推荐的node来获取内存，如果被推荐的node上没有足够内存，进程可以尝试别的node
+
+membind:    可以指定若干个node，进程只能从这些指定的node上请求分配内存
+
+interleave: 规定进程从指定的若干个node上以RR（Round Robin 轮询调度）算法交织地请求分配内存。
+
+[Linux kerner: What is NUMA?](https://www.kernel.org/doc/html/v4.18/vm/numa.html)
+
+Next picture is from [wikipedia](https://en.wikipedia.org/wiki/Non-uniform_memory_access#/media/File:NUMA.svg)
+![image](https://user-images.githubusercontent.com/18331104/189063838-a4f01b9e-e028-4848-a57c-1839044dd98d.png)
+
+MySQL 在 NUMA 架构上会出现的问题，ref from `Jeremy Cole`：
+
+https://blog.jcole.us/2010/09/28/mysql-swap-insanity-and-the-numa-architecture/
+
+https://blog.jcole.us/2012/04/16/a-brief-update-on-numa-and-mysql/
+
+这两篇文章的结论都推荐使用 NUMA 内存分配 policy 是`numactl --interleave=all`
+
+MySQL 数据库外部请求随机性强，各个线程访问内存在地址上平均分布，Interleave 的内存分配模式相较默认模式可以带来一定程度的性能提升
+
 ## MySQL Buffer Pool
 
 在 mysql 中，InnoDB 缓冲池是数 GB 的范围，内存分布在不同的 NUMA 节点中。而且，cross-NUMA访问是多核系统的性能瓶颈。因此，NUMA 节点中的内存分配算法（或策略）应谨慎选择。在 innobase/buf/buf0buf.cc 中，它使用 buf_block_alloc 函数来分配一个缓冲块，并传播到所有 buffer pool 实例。
@@ -61,31 +87,6 @@ buf_block_t *buf_block_alloc(
   return (block);
 }
 ```
-## 内存分配：NUMA & MySQL
-NUMA的内存分配策略有localalloc、preferred、membind、interleave。
-
-localalloc: 规定进程从当前node上请求分配内存；
-
-preferred:  比较宽松地指定了一个推荐的node来获取内存，如果被推荐的node上没有足够内存，进程可以尝试别的node
-
-membind:    可以指定若干个node，进程只能从这些指定的node上请求分配内存
-
-interleave: 规定进程从指定的若干个node上以RR（Round Robin 轮询调度）算法交织地请求分配内存。
-
-[Linux kerner: What is NUMA?](https://www.kernel.org/doc/html/v4.18/vm/numa.html)
-
-Next picture is from [wikipedia](https://en.wikipedia.org/wiki/Non-uniform_memory_access#/media/File:NUMA.svg)
-![image](https://user-images.githubusercontent.com/18331104/189063838-a4f01b9e-e028-4848-a57c-1839044dd98d.png)
-
-MySQL 在 NUMA 架构上会出现的问题，ref from `Jeremy Cole`：
-
-https://blog.jcole.us/2010/09/28/mysql-swap-insanity-and-the-numa-architecture/
-
-https://blog.jcole.us/2012/04/16/a-brief-update-on-numa-and-mysql/
-
-这两篇文章的结论都推荐使用 NUMA 内存分配 policy 是`numactl --interleave=all`
-
-MySQL 数据库外部请求随机性强，各个线程访问内存在地址上平均分布，Interleave 的内存分配模式相较默认模式可以带来一定程度的性能提升
 
 Refer to [NUMA memory allocation policies in RedHat](https://access.redhat.com/documentation/en-us/red_hat_enterprise_linux/6/html/virtualization_tuning_and_optimization_guide/sect-virtualization_tuning_optimization_guide-numa-allocation_policy).
 
