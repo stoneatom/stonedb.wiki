@@ -225,3 +225,18 @@ dberr_t buf_pool_init(ulint total_size, ulint n_instances) {
 
 缓冲池的其他操作函数可以在 `storage/innobase/buf/buf0buf.cc` 这个文件中找到。
 
+# 数据加载
+
+在stoneDB 2.0 版本中，所有数据都存储在内存中。关于内存我们在上面已经讨论过了。现在，我们深入了解细节。
+
+与 StoneDB 1.0 版本一样，表的所有数据都以列格式单独存储。一列，一份文件。与 on-disk 不同，内存中数据的组织方式会略有变化。
+列数据子池将被划分为 N 个分区（称为 In-memory column-based unit，IMCU），N 取决于加载表的大小。这意味着表的所有数据都将作为分区加载到内存中。如#423 所述，如果一个列被定义为 TIANM_COLUMN，这意味着该列将被加载到 StoneDB 2.0 版本的列数据池中。因此，分区是数据加载的地方。每个分区存储一个数据库对象（表）。例如，`Tianmu` 加载了两张表table_a和table_b，table_a的数据只存储在partion1中，table_b的数据存储在partion2中。 table_a 的数据和 table_a 的数据不会混合存储在同一个分区中。
+
+内存具有复杂的内存管理机制，例如内存分配、内存释放、内存对齐等，甚至是跨 NUMA 访问问题，因此我们必须仔细设计数据组织。否则，性能会导致性能下降。
+
+每个 Partition 包含多个内存中基于列的数据包（IMCDP 或缩写为 Chunk）。每个块包含 65536 行数据。
+
+![image](https://user-images.githubusercontent.com/18331104/191682676-620ad9ab-bd04-4e82-968e-e38026067c3c.png)
+
+
+
